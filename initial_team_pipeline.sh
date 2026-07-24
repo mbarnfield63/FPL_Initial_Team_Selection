@@ -1,12 +1,13 @@
 #!/bin/bash
 
 # FPL Data Pipeline Runner
-# This script activates conda environment and runs the complete FPL analysis pipeline
+# This script sets up a uv-managed venv and runs the complete FPL analysis pipeline
 
 set -e  # Exit on any error
 
 # Configuration
-CONDA_ENV_NAME="fpl_env"  # Change this to your conda environment name
+VENV_DIR=".venv"
+PY_DEPS=("requests" "numpy")
 
 # Colors for output
 RED='\033[0;31m'
@@ -32,24 +33,22 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
-# Function to check if conda is available
-check_conda() {
-    print_status "Checking for conda installation..."
-    if ! command -v conda &> /dev/null; then
-        print_error "Conda not found. Please ensure conda is installed and in your PATH."
+# Function to check if uv is available
+check_uv() {
+    print_status "Checking for uv installation..."
+    if ! command -v uv &> /dev/null; then
+        print_error "uv not found. Install it from https://docs.astral.sh/uv/getting-started/installation/"
         exit 1
     fi
 }
 
-# Function to check if environment exists
-check_environment() {
-    print_status "Checking conda environment: $CONDA_ENV_NAME"
-    if ! conda env list | grep -q "^${CONDA_ENV_NAME} "; then
-        print_error "Conda environment '${CONDA_ENV_NAME}' not found."
-        print_status "Available environments:"
-        conda env list
-        exit 1
+# Function to create the venv (if missing) and install dependencies
+setup_venv() {
+    print_status "Setting up venv: $VENV_DIR"
+    if [[ ! -d "$VENV_DIR" ]]; then
+        uv venv "$VENV_DIR"
     fi
+    uv pip install --python "$VENV_DIR" "${PY_DEPS[@]}"
 }
 
 # Function to create directory structure
@@ -82,7 +81,7 @@ check_files() {
 run_python_script() {
     local script_name="$1"
     print_status "Running $script_name..."
-    python "$script_name"
+    uv run --python "$VENV_DIR" "$script_name"
     print_success "$script_name completed successfully"
 }
 
@@ -95,43 +94,16 @@ main() {
     
     # Pre-flight checks
     print_status "Performing pre-flight checks..."
-    check_conda
-    check_environment
+    check_uv
     check_files
     setup_directories
+    setup_venv
     print_success "All pre-flight checks passed"
     echo ""
-    
-    # Initialize conda
-    print_status "Initializing conda..."
-    eval "$(conda shell.bash hook)"
-    
-    # Activate conda environment
-    print_status "Activating conda environment: $CONDA_ENV_NAME"
-    conda activate "$CONDA_ENV_NAME"
-    
-    if [[ "$CONDA_DEFAULT_ENV" == "$CONDA_ENV_NAME" ]]; then
-        print_success "Successfully activated environment: $CONDA_DEFAULT_ENV"
-    else
-        print_error "Failed to activate conda environment"
-        exit 1
-    fi
-    echo ""
-    
-    # Check Python and required packages
+
+    # Check Python version
     print_status "Checking Python environment..."
-    python --version
-    
-    # Optional: Check for required packages
-    print_status "Checking required packages..."
-    required_packages=("requests" "numpy" "concurrent.futures")
-    for package in "${required_packages[@]}"; do
-        if python -c "import $package" 2>/dev/null; then
-            print_success "✓ $package is available"
-        else
-            print_warning "✗ $package may not be installed"
-        fi
-    done
+    uv run --python "$VENV_DIR" python --version
     echo ""
     
     # Record start time
@@ -189,7 +161,7 @@ show_help() {
     echo "  -h, --help    Show this help message"
     echo ""
     echo "Configuration:"
-    echo "  Edit CONDA_ENV_NAME in this script to match your conda environment"
+    echo "  Uses a uv-managed venv at ./$VENV_DIR (created automatically if missing)"
     echo ""
     echo "This script runs the complete FPL analysis pipeline:"
     echo "  1. Scrapes data from FPL API"

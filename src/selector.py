@@ -15,11 +15,11 @@ import time
 FILTER_PERCENTILE = 25  # Bottom x% of owned players to filter out
 NUM_THREADS = 4         # No. parallel threads for team generation
 NUM_TEAMS = 1000000        # Number of teams to analyze
-SELCTED_METRIC = 'arithmetic_mean'  # Metric to optimize for team selection
+SELECTED_METRIC = 'arithmetic_mean'  # Metric to optimize for team selection
 
 
 class OwnershipTeamSelector:
-    def __init__(self, filter_percentile=75, num_threads=4, metric='harmonic_mean'):
+    def __init__(self, filter_percentile, num_threads, metric):
         """
         Initialize the team selector.
         
@@ -50,7 +50,6 @@ class OwnershipTeamSelector:
             raise
             
         self.positions = variables.positions()
-        self.formations = variables.formations()
         self.budget = 1000  # £100.0m in tenths (FPL API uses tenths)
         self.filter_percentile = filter_percentile
         self.num_threads = num_threads
@@ -438,14 +437,7 @@ class OwnershipTeamSelector:
         # Sort by selected metric
         best_team_data = sorted(all_teams, key=lambda x: x['metrics'][self.metric], reverse=True)[0]
         best_team = best_team_data['team']
-        
-        # Generate comparison with other metrics
-        available_metrics = ['harmonic_mean', 'geometric_mean', 'arithmetic_mean', 'total_ownership', 'median']
-        
-        for metric in available_metrics:
-            if all_teams:  # Make sure we have teams to analyze
-                best_for_metric = sorted(all_teams, key=lambda x: x['metrics'][metric], reverse=True)[0]
-        
+
         # Select captain and vice-captain
         captain, vice_captain = self._select_captain_vice(best_team)
         
@@ -524,7 +516,7 @@ def main():
         selector = OwnershipTeamSelector(
             filter_percentile=FILTER_PERCENTILE,
             num_threads=NUM_THREADS,
-            metric=SELCTED_METRIC
+            metric=SELECTED_METRIC
         )
         
         print(f"\nStep 2: Generating {NUM_TEAMS} team combinations...")

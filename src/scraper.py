@@ -92,10 +92,25 @@ def download_fixtures_data():
     # save the data in a JSON file
     save_data(fixtures, 'fixtures.json', 'data/original')
 
+
+def download_gameweeks_data():
+    """
+    Downloads the gameweeks (events) data.
+    """
+
+    # load the gameweek specific data from the FPL RestAPI Endpoint
+    data = json.loads(requests.get(
+        'https://fantasy.premierleague.com/api/bootstrap-static/').text)
+    gameweeks = data['events']
+
+    # save the data in a JSON file
+    save_data(gameweeks, 'gameweeks.json', 'data/original')
+
 if __name__ == '__main__':
     print(f"Downloading data from FPL API...")
     start_time = time.time()
     download_players_data()
     download_fixtures_data()
     download_teams_data()
+    download_gameweeks_data()
     print(f"Data downloaded successful.\nTime taken: {time.time() - start_time:.2f} seconds")
